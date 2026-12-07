@@ -1,0 +1,4 @@
+group1,group2,meandiff,p-adj,lower,upper,reject
+current,former,0.1638,0.0091,0.0335,0.2941,True
+current,never,0.2362,0.0,0.1205,0.352,True
+former,never,0.0724,0.1649,-0.0212,0.166,False

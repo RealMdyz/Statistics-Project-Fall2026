@@ -1,0 +1,4 @@
+Test,Comparison,Statistic,p_value,Diff_Est,Effect_Size,Decision_alpha_05
+Welch's Two-Sample t-test (Mean Sleep),Current vs. Never,-4.214912077213472,2.6450164962681182e-05,-0.23623983219834255,Cohen's d = -0.1576,Reject H0
+Mann-Whitney U Test (Sleep Distribution),Current vs. Never,2584656.0,0.00019638700245871494,-0.07142857142857117,Rank-biserial r = 0.0704,Reject H0
+Two-Proportion Z-test (Short Sleep Share),Current vs. Never,7.849837553591712,4.165764969611634e-15,0.10273176070358156,Cohen's h = 0.2453,Reject H0

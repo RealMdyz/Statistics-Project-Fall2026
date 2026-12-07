@@ -1,0 +1,4 @@
+Test,Statistic,p_value,Metric
+Levene's Test (Equal Variances),38.40666716942127,2.5109245329807084e-17,Variance check
+One-Way ANOVA (F-test),11.682148234686856,8.588319965466482e-06,Eta-squared = 0.00291
+Kruskal-Wallis Test,15.071782195658743,0.0005335855746036617,Non-parametric check
