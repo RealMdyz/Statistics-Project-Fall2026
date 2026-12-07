@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>گزارش فاز سوم پروژه آمار — استنباط آماری (NHANES 2021-2023)</title>
+<style>
+  body {
+    font-family: 'Vazirmatn', 'Tahoma', 'Segoe UI', sans-serif;
+    line-height: 1.75;
+    color: #1a1a1a;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 12px 18px;
+    font-size: 10.5pt;
+  }
+  .header-box {
+    border-bottom: 2.5px solid #1b4965;
+    padding-bottom: 12px;
+    margin-bottom: 20px;
+  }
+  h1 { font-size: 16pt; color: #1b4965; margin: 0 0 6px 0; }
+  .meta { color: #52514e; font-size: 9.5pt; }
+  h2 {
+    font-size: 12.5pt;
+    color: #1b4965;
+    border-right: 4px solid #2a78d6;
+    padding-right: 10px;
+    margin-top: 24px;
+    margin-bottom: 10px;
+    page-break-after: avoid;
+  }
+  h3 { font-size: 11pt; color: #2b2d42; margin-top: 16px; margin-bottom: 6px; page-break-after: avoid; }
+  p, li { text-align: justify; }
+  .callout {
+    background: #f4f8fb;
+    border-right: 4px solid #1baf7a;
+    padding: 10px 14px;
+    margin: 12px 0;
+    border-radius: 4px;
+    font-size: 10pt;
+  }
+  .warn-box {
+    background: #fff8f3;
+    border-right: 4px solid #eb6834;
+    padding: 10px 14px;
+    margin: 12px 0;
+    border-radius: 4px;
+    font-size: 10pt;
+  }
+  table.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 18px 0;
+    font-size: 8.8pt;
+    direction: ltr;
+    text-align: left;
+  }
+  table.data-table th {
+    background: #1b4965;
+    color: #ffffff;
+    padding: 7px 8px;
+    font-weight: 600;
+  }
+  table.data-table td {
+    border-bottom: 1px solid #e0e0e0;
+    padding: 6px 8px;
+  }
+  table.data-table tr:nth-child(even) { background: #f9fafb; }
+  .fig-box {
+    text-align: center;
+    margin: 16px 0;
+    page-break-inside: avoid;
+  }
+  .fig-box img {
+    max-width: 96%;
+    height: auto;
+    border: 1px solid #e4e3df;
+    border-radius: 4px;
+  }
+  .fig-caption {
+    font-size: 9pt;
+    color: #52514e;
+    margin-top: 6px;
+  }
+  code {
+    background: #f1f3f5;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-family: Consolas, monospace;
+    font-size: 9.2pt;
+    direction: ltr;
+  }
+</style>
+</head>
+<body>
+
+<div class="header-box">
+  <h1>گزارش فاز سوم پروژه درس آمار و کاربردها — نمونه‌گیری، برآورد و استنباط آماری</h1>
+  <div class="meta">
+    <strong>مسیر پروژه:</strong> مسیر الف (NHANES 2021–2023) &nbsp;|&nbsp;
+    <strong>حجم نمونه تحلیلی:</strong> 7,996 بزرگسال (18+ سال) &nbsp;|&nbsp;
+    <strong>مخزن کد:</strong> <code>notebooks/06_estimation_and_bootstrap.ipynb</code> و <code>07_hypothesis_testing_and_anova.ipynb</code>
+  </div>
+</div>
+
+<div class="callout">
+  <strong>خلاصه مدیریتی یافته‌های استنباطی:</strong> در این فاز، نتایج توصیفی نمونه‌ی 7,996 نفری را با لحاظ عدم قطعیت و وزن‌های پیمایش (<code>WTINT2YR</code>) به کل جمعیت بزرگسالان آمریکا تعمیم دادیم. فاصله اطمینان 95٪ جمعیتی برای میانگین خواب هفتگی <strong>[7.8643, 7.9367] ساعت</strong> و برای شیوع خواب کوتاه (&lt;7 ساعت) <strong>[18.08%, 20.15%]</strong> به دست آمد. آزمون‌های فرض دوگروهی و تحلیل واریانس یک‌طرفه (ANOVA: F = 11.68, p = 8.59e-06) تفاوت معنادار بین گروه‌های مصرف سیگار را تأیید کردند و آزمون تعقیبی Tukey HSD نشان داد که کاهش خواب منحصراً مربوط به <strong>سیگاری‌های فعلی</strong> است و الگوی خواب سیگاری‌های سابق تفاوت معناداری با افراد غیرسیگاری ندارد.
+</div>
+
+<h2>۱. تعریف پارامترها، برآوردگرها و توزیع نمونه‌گیری (تسک‌های مشترک ۱ و ۲)</h2>
+<p>
+در مطالعه مقطعی NHANES، مقادیر واقعی جامعه به عنوان <strong>پارامترهای ثابت اما نامعلوم</strong> و مقادیر محاسبه‌شده از نمونه 7,996 نفری به عنوان <strong>برآوردگرهای تصادفی</strong> تعریف می‌شوند:
+</p>
+<ul>
+  <li><strong>میانگین ساعت خواب هفتگی (&mu;):</strong> برآوردگر نمونه‌ای <code>X&#772;</code> (و در سطح جمعیت، برآوردگر وزن‌دار هاجک <code>&mu;&#770;<sub>w</sub> = &Sigma;w<sub>i</sub>X<sub>i</sub> / &Sigma;w<sub>i</sub></code>).</li>
+  <li><strong>نسبت خواب کوتاه (&lt;7 ساعت) (p):</strong> برآوردگر نمونه‌ای <code>p&#770;</code> به عنوان سهم افراد دارای خواب کمتر از 7 ساعت در شبانه‌روز.</li>
+  <li><strong>تفاوت میانگین بین سیگاری‌های فعلی و غیرسیگاری (&Delta;&mu; = &mu;<sub>current</sub> &minus; &mu;<sub>never</sub>):</strong> برآوردگر <code>X&#772;<sub>current</sub> &minus; X&#772;<sub>never</sub></code>.</li>
+</ul>
+<p>
+برای تبیین مفهوم <strong>توزیع نمونه‌گیری</strong> و تفاوت آن با توزیع داده‌های خام، 5,000 بار بازنمونه‌گیری در دو مقیاس <code>m = 200</code> و <code>m = 7,996</code> انجام شد. انحراف معیار داده‌ها برابر <code>s = 1.5091</code> ساعت است که پراکندگی بین افراد را نشان می‌دهد، اما خطای استاندارد میانگین نمونه برابر <code>SE = s / &radic;n = 0.0169</code> ساعت است که دقت برآورد میانگین را می‌سنجد و با قانون <code>1/&radic;n</code> کاهش می‌یابد.
+</p>
+
+<div class="fig-box">
+  <img src="../../figures/fig10_sampling_distributions.png" alt="Sampling Distributions">
+  <div class="fig-caption">شکل ۱ (fig10): مقایسه توزیع نمونه‌گیری میانگین ساعت خواب در حجم نمونه کوچک (m = 200) در برابر حجم نمونه کامل پروژه (m = 7,996).</div>
+</div>
+
+<h2>۲. فواصل اطمینان کلاسیک و مقایسه دو گروه مستقل (تسک‌های مشترک ۳ و ۴)</h2>
+<p>
+با استفاده از توزیع t-استیودنت برای میانگین‌ها و تقریب نرمال والد برای نسبت‌ها، بازه‌های اطمینان 95٪ ساخته شد. از آنجا که شرکت‌کنندگان NHANES افراد مجزا هستند، مقایسه بین <strong>سیگاری‌های فعلی (n = 1,153)</strong> و <strong>کسانی که هرگز سیگار نکشیده‌اند (n = 4,823)</strong> از نوع <strong>دو نمونه مستقل</strong> است و خطای معیار تفاوت با فرمول غیرتجمیعی ولچ محاسبه شده است.
+</p>
+<div class="callout">
+  <strong>تفسیر فراوانی‌گرای فاصله اطمینان 95٪:</strong> بازه [7.8687, 7.9348] ساعت به این معنا نیست که «با احتمال 95٪ پارامتر &mu; در این بازه قرار دارد» (زیرا &mu; عددی ثابت است)؛ بلکه بیانگر آن است که اگر فرآیند نمونه‌گیری و ساخت بازه را به دفعات زیاد تکرار کنیم، در 95٪ مواقع بازه‌ی ساخته‌شده مقدار واقعی پارامتر &mu; را در بر خواهد گرفت.
+</div>
+<table class="dataframe data-table">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Group / Metric</th>
+      <th>n</th>
+      <th>Estimate</th>
+      <th>SE</th>
+      <th>CI_95_Low</th>
+      <th>CI_95_High</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Overall Mean Sleep (h)</td>
+      <td>7996</td>
+      <td>7.9018</td>
+      <td>0.0169</td>
+      <td>7.8687</td>
+      <td>7.9348</td>
+    </tr>
+    <tr>
+      <td>Overall Short Sleep Share</td>
+      <td>7996</td>
+      <td>0.1995</td>
+      <td>0.0045</td>
+      <td>0.1907</td>
+      <td>0.2082</td>
+    </tr>
+    <tr>
+      <td>Mean Sleep — never</td>
+      <td>4823</td>
+      <td>7.9541</td>
+      <td>0.0205</td>
+      <td>7.9138</td>
+      <td>7.9944</td>
+    </tr>
+    <tr>
+      <td>Short Sleep Share — never</td>
+      <td>4823</td>
+      <td>0.1791</td>
+      <td>0.0055</td>
+      <td>0.1683</td>
+      <td>0.1900</td>
+    </tr>
+    <tr>
+      <td>Mean Sleep — former</td>
+      <td>2020</td>
+      <td>7.8817</td>
+      <td>0.0340</td>
+      <td>7.8150</td>
+      <td>7.9483</td>
+    </tr>
+    <tr>
+      <td>Short Sleep Share — former</td>
+      <td>2020</td>
+      <td>0.2010</td>
+      <td>0.0089</td>
+      <td>0.1835</td>
+      <td>0.2185</td>
+    </tr>
+    <tr>
+      <td>Mean Sleep — current</td>
+      <td>1153</td>
+      <td>7.7179</td>
+      <td>0.0521</td>
+      <td>7.6156</td>
+      <td>7.8202</td>
+    </tr>
+    <tr>
+      <td>Short Sleep Share — current</td>
+      <td>1153</td>
+      <td>0.2819</td>
+      <td>0.0132</td>
+      <td>0.2559</td>
+      <td>0.3078</td>
+    </tr>
+    <tr>
+      <td>Diff Mean Sleep (Current - Never)</td>
+      <td>5976</td>
+      <td>-0.2362</td>
+      <td>0.0560</td>
+      <td>-0.3462</td>
+      <td>-0.1263</td>
+    </tr>
+    <tr>
+      <td>Diff Short Sleep Share (Current - Never)</td>
+      <td>5976</td>
+      <td>0.1027</td>
+      <td>0.0144</td>
+      <td>0.0746</td>
+      <td>0.1309</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>۳. بازنمونه‌گیری Bootstrap برای میانگین و میانه (تسک مشترک ۷)</h2>
+<p>
+از آنجا که ساعت خواب در NHANES با گام‌های نیم‌ساعته و کدهای کران‌دار 2 و 14 ثبت شده است، برای <strong>میانه (Median)</strong> فرمول تحلیلی ساده‌ای برای خطای معیار وجود ندارد. با اجرای <code>B = 10,000</code> تکرار بوت‌استرپ، بازه‌های 95٪ <strong>Percentile</strong> و <strong>Basic</strong> برای میانگین و میانه محاسبه و با روش پارامتریک t مقایسه شدند:
+</p>
+<ul>
+  <li><strong>تطابق کامل در برآورد میانگین:</strong> بازه بوت‌استرپ میانگین ([7.8685, 7.9355]) تقریباً بر بازه کلاسیک t ([7.8687, 7.9348]) منطبق است که تأییدکننده عملکرد قضیه حد مرکزی در حجم نمونه 7,996 است.</li>
+  <li><strong>رفتار میانه در داده‌های گسسته:</strong> به دلیل انباشت شدید مشاهدات روی مقدار 8.0 ساعت و گسسته‌بودن گام‌های نیم‌ساعته، میانه در تمامی 10,000 بازنمونه‌گیری روی عدد 8.00 ثابت ماند و بازه [8.0000, 8.0000] را نتیجه داد.</li>
+</ul>
+<table class="dataframe data-table">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Statistic</th>
+      <th>Point_Est</th>
+      <th>Boot_SE</th>
+      <th>CI_Low</th>
+      <th>CI_High</th>
+      <th>Width</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Mean (Parametric t-CI)</td>
+      <td>7.9018</td>
+      <td>NaN</td>
+      <td>7.8687</td>
+      <td>7.9348</td>
+      <td>0.0661</td>
+    </tr>
+    <tr>
+      <td>Mean (Bootstrap Percentile)</td>
+      <td>7.9018</td>
+      <td>0.0168</td>
+      <td>7.8685</td>
+      <td>7.9355</td>
+      <td>0.0670</td>
+    </tr>
+    <tr>
+      <td>Mean (Bootstrap Basic)</td>
+      <td>7.9018</td>
+      <td>0.0168</td>
+      <td>7.8680</td>
+      <td>7.9350</td>
+      <td>0.0670</td>
+    </tr>
+    <tr>
+      <td>Median (Bootstrap Percentile)</td>
+      <td>8.0000</td>
+      <td>0.0000</td>
+      <td>8.0000</td>
+      <td>8.0000</td>
+      <td>0.0000</td>
+    </tr>
+    <tr>
+      <td>Median (Bootstrap Basic)</td>
+      <td>8.0000</td>
+      <td>0.0000</td>
+      <td>8.0000</td>
+      <td>8.0000</td>
+      <td>0.0000</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="fig-box">
+  <img src="../../figures/fig11_bootstrap_ci.png" alt="Bootstrap Distribution">
+  <div class="fig-caption">شکل ۲ (fig11): توزیع تجربی بوت‌استرپ (B = 10,000) برای میانگین (چپ) و میانه (راست) ساعت خواب هفتگی.</div>
+</div>
+
+<h2>۴. برآورد جمعیتی وزن‌دار با WTINT2YR (الزام ویژه مسیر الف — الف.۱)</h2>
+<p>
+برای تعمیم برآوردها به جمعیت غیرنظامی ساکن در خانوارِ 18+ سال آمریکا، برآورد نقطه‌ای و خطای معیار خطی‌شده هاجک (H&aacute;jek Linearized SE) با اعمال وزن مصاحبه <code>WTINT2YR</code> محاسبه و با مقادیر خام (بدون وزن) مقایسه شدند. همان‌طور که در جدول زیر مشاهده می‌شود، برآوردهای وزن‌دار بسیار نزدیک به مقادیر خام هستند (میانگین خواب جمعیتی 7.9005 ساعت در برابر 7.9018 خام)، اما به دلیل نابرابری وزن‌های پیمایش، خطای معیار وزن‌دار کمی بزرگ‌تر است و اثر طرح تقریبی (<code>DEFF_approx</code>) بین 1.20 تا 1.52 قرار دارد.
+</p>
+<table class="dataframe data-table">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Parameter</th>
+      <th>Unweighted_Est</th>
+      <th>Unweighted_SE</th>
+      <th>Unweighted_CI95</th>
+      <th>Weighted_Est</th>
+      <th>Weighted_SE</th>
+      <th>Weighted_CI95</th>
+      <th>DEFF_approx</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Mean Weekly Sleep (h)</td>
+      <td>7.9018</td>
+      <td>0.0169</td>
+      <td>[7.8687, 7.9348]</td>
+      <td>7.9005</td>
+      <td>0.0185</td>
+      <td>[7.8643, 7.9367]</td>
+      <td>1.2010</td>
+    </tr>
+    <tr>
+      <td>Short Sleep Proportion</td>
+      <td>0.1995</td>
+      <td>0.0045</td>
+      <td>[0.1907, 0.2082]</td>
+      <td>0.1911</td>
+      <td>0.0053</td>
+      <td>[0.1808, 0.2015]</td>
+      <td>1.4027</td>
+    </tr>
+    <tr>
+      <td>Short Sleep Share (never)</td>
+      <td>0.1791</td>
+      <td>0.0055</td>
+      <td>[0.1683, 0.1900]</td>
+      <td>0.1675</td>
+      <td>0.0064</td>
+      <td>[0.1550, 0.1801]</td>
+      <td>1.3373</td>
+    </tr>
+    <tr>
+      <td>Short Sleep Share (former)</td>
+      <td>0.2010</td>
+      <td>0.0089</td>
+      <td>[0.1835, 0.2185]</td>
+      <td>0.2034</td>
+      <td>0.0109</td>
+      <td>[0.1820, 0.2248]</td>
+      <td>1.4966</td>
+    </tr>
+    <tr>
+      <td>Short Sleep Share (current)</td>
+      <td>0.2819</td>
+      <td>0.0133</td>
+      <td>[0.2559, 0.3079]</td>
+      <td>0.2768</td>
+      <td>0.0163</td>
+      <td>[0.2447, 0.3088]</td>
+      <td>1.5175</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>۵. آزمون‌های فرض دوگروهی، تفسیر p-value و اندازه اثر (تسک‌های ۵، ۶، ۹ و الف.۲)</h2>
+<p>
+پیش از محاسبه آماره‌ها، سطح معناداری <code>&alpha; = 0.05</code> (آزمون‌های دوطرفه) و فرضیه‌های آماری برای مقایسه سیگاری‌های فعلی و هرگز سیگاری تنظیم شدند:
+</p>
+<ul>
+  <li><strong>آزمون t ولچ (مقایسه میانگین خواب):</strong> <code>H<sub>0</sub>: &mu;<sub>current</sub> = &mu;<sub>never</sub></code> در برابر <code>H<sub>1</sub>: &mu;<sub>current</sub> &ne; &mu;<sub>never</sub></code>. پیش‌فرض استقلال مشاهدات برقرار است و به دلیل حجم نمونه بزرگ در هر دو گروه، نرمال‌بودن توزیع میانگین طبق قضیه حد مرکزی تضمین می‌شود.</li>
+  <li><strong>آزمون مقایسه دو نسبت (Z-test برای خواب کوتاه):</strong> <code>H<sub>0</sub>: p<sub>current</sub> = p<sub>never</sub></code> در برابر <code>H<sub>1</sub>: p<sub>current</sub> &ne; p<sub>never</sub></code> با بررسی شرط تقریب نرمال (<code>np&#770; &ge; 10</code>).</li>
+  <li><strong>آزمون ناپارامتری Mann-Whitney U:</strong> به عنوان تحلیل استحکام در برابر چولگی و کدهای حدی 2 و 14 اجرا شد.</li>
+</ul>
+<div class="warn-box">
+  <strong>تفسیر صحیح p-value و تفکیک معناداری آماری از اهمیت عملی:</strong> مقدار <code>p = 2.61e-05</code> در آزمون ولچ به معنای «احتمال درست بودن فرض صفر» نیست؛ بلکه نشان می‌دهد اگر در کل جامعه هیچ تفاوتی بین میانگین خواب سیگاری‌های فعلی و غیرسیگاری‌ها وجود نداشت، احتمال مشاهده‌ی اختلافی به بزرگی 0.2362 ساعت یا بیشتر صرفاً بر اثر شانس کمتر از 3 در 100,000 بود. با این حال، مقدار <strong>Cohen's d = &minus;0.1576</strong> نشان می‌دهد که تفاوت میانگین خواب (حدود 14.2 دقیقه) از نظر آماری کاملاً واقعی اما از نظر عملی <strong>کوچک</strong> است؛ در حالی که تفاوت در <strong>شیوع کم‌خوابی</strong> (+10.27 درصد، <code>Cohen's h = 0.2453</code>) از نظر سلامت عمومی بسیار پررنگ‌تر و معنادارتر است.
+</div>
+<table class="dataframe data-table">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Test</th>
+      <th>Comparison</th>
+      <th>Statistic</th>
+      <th>p_value</th>
+      <th>Diff_Est</th>
+      <th>Effect_Size</th>
+      <th>Decision_alpha_05</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Welch's Two-Sample t-test (Mean Sleep)</td>
+      <td>Current vs. Never</td>
+      <td>-4.2149</td>
+      <td>0.0000</td>
+      <td>-0.2362</td>
+      <td>Cohen's d = -0.1576</td>
+      <td>Reject H0</td>
+    </tr>
+    <tr>
+      <td>Mann-Whitney U Test (Sleep Distribution)</td>
+      <td>Current vs. Never</td>
+      <td>2,584,656.0000</td>
+      <td>0.0002</td>
+      <td>-0.0714</td>
+      <td>Rank-biserial r = 0.0704</td>
+      <td>Reject H0</td>
+    </tr>
+    <tr>
+      <td>Two-Proportion Z-test (Short Sleep Share)</td>
+      <td>Current vs. Never</td>
+      <td>7.8498</td>
+      <td>0.0000</td>
+      <td>0.1027</td>
+      <td>Cohen's h = 0.2453</td>
+      <td>Reject H0</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>۶. تحلیل واریانس یک‌طرفه (ANOVA) و مقایسه‌های چندگانه (تسک ۸ و الف.۳)</h2>
+<p>
+برای مقایسه هم‌زمان هر سه گروه (<code>never</code>، <code>former</code> و <code>current</code>) بدون افزایش خطای نوع اول، از <strong>One-Way ANOVA</strong> (<code>H<sub>0</sub>: &mu;<sub>never</sub> = &mu;<sub>former</sub> = &mu;<sub>current</sub></code>) استفاده شد. آزمون لون (Levene's Test, p &lt; 0.0001) نشان داد که واریانس گروه‌ها کاملاً یکسان نیست؛ لذا علاوه بر ANOVA (<code>F = 11.6821, p = 8.59e-06</code>)، آزمون ناپارامتری <strong>Kruskal-Wallis</strong> (<code>H = 15.0718, p = 0.0005</code>) نیز اجرا شد که نتیجه را تأیید کرد.
+</p>
+<p>
+<strong>تفاوت «وجود تفاوت کلی» و «محل دقیق تفاوت» (الزام الف.۳):</strong> آماره F در ANOVA تنها وجود تفاوت کلی بین سه گروه را نشان می‌دهد اما مشخص نمی‌کند کدام جفت‌گروه‌ها متفاوت‌اند. نتایج آزمون تعقیبی <strong>Tukey HSD</strong> مشخص کرد که تفاوت معنادار فقط بین <strong>سیگاری‌های فعلی با غیرسیگاری‌ها</strong> (اختلاف 0.2362 ساعت، p &lt; 0.0001) و <strong>سیگاری‌های فعلی با سیگاری‌های سابق</strong> (اختلاف 0.1638 ساعت، p = 0.0091) وجود دارد؛ در حالی که تفاوت بین <strong>سیگاری‌های سابق و هرگز سیگاری</strong> (0.0724 ساعت، p = 0.1649) از نظر آماری معنادار نیست.
+</p>
+<table class="dataframe data-table">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Test</th>
+      <th>Statistic</th>
+      <th>p_value</th>
+      <th>Metric</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Levene's Test (Equal Variances)</td>
+      <td>38.4067</td>
+      <td>0.0000</td>
+      <td>Variance check</td>
+    </tr>
+    <tr>
+      <td>One-Way ANOVA (F-test)</td>
+      <td>11.6821</td>
+      <td>0.0000</td>
+      <td>Eta-squared = 0.00291</td>
+    </tr>
+    <tr>
+      <td>Kruskal-Wallis Test</td>
+      <td>15.0718</td>
+      <td>0.0005</td>
+      <td>Non-parametric check</td>
+    </tr>
+  </tbody>
+</table>
+<table class="dataframe data-table">
+  <thead>
+    <tr style="text-align: right;">
+      <th>group1</th>
+      <th>group2</th>
+      <th>meandiff</th>
+      <th>p-adj</th>
+      <th>lower</th>
+      <th>upper</th>
+      <th>reject</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>current</td>
+      <td>former</td>
+      <td>0.1638</td>
+      <td>0.0091</td>
+      <td>0.0335</td>
+      <td>0.2941</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <td>current</td>
+      <td>never</td>
+      <td>0.2362</td>
+      <td>0.0000</td>
+      <td>0.1205</td>
+      <td>0.3520</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <td>former</td>
+      <td>never</td>
+      <td>0.0724</td>
+      <td>0.1649</td>
+      <td>-0.0212</td>
+      <td>0.1660</td>
+      <td>False</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="fig-box">
+  <img src="../../figures/fig12_group_inference_ci.png" alt="Group Inference and CIs">
+  <div class="fig-caption">شکل ۳ (fig12): میانگین ساعت خواب هفتگی (چپ) و درصد شیوع خواب کوتاه (راست) به همراه فواصل اطمینان 95٪ در سه گروه مصرف سیگار.</div>
+</div>
+
+</body>
+</html>
